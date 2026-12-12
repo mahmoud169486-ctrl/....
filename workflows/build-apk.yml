@@ -1,0 +1,53 @@
+# Builds a release APK on GitHub, so the team does not need Flutter installed.
+#
+# Runs automatically on every push, and can be started by hand from the
+# Actions tab (Run workflow).
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Analyze the code
+        # --no-fatal-infos keeps advisory notices from stopping the build.
+        # Newer Flutter versions print a notice about the material library
+        # split, and that is not an error.
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run the tests
+        run: flutter test
+
+      - name: Build the release APK
+        run: flutter build apk --release
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: shoply-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+          if-no-files-found: error
